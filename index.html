@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <title>Validando seu Presente... ❤️</title>
+    <style>
+        body { background: #0f172a; color: white; font-family: sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; margin: 0; }
+        .loader { border: 4px solid #f3f3f3; border-top: 4px solid #E91E63; border-radius: 50%; width: 40px; height: 40px; animation: spin 1s linear infinite; margin-bottom: 20px; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    </style>
+</head>
+<body>
+    <div class="loader"></div>
+    <h2 id="msg">Processando seu pagamento...</h2>
+    <p>Não feche esta página.</p>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+        import { getDatabase, ref, update, get } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
+
+        // COPIE A CONFIGURAÇÃO DO SEU FIREBASE DO BLOGSPOT PARA CÁ
+        const firebaseConfig = {
+            apiKey: "AIzaSyCRDTcz4e5yWLVfD9q6jbAjwAQhtnGQGzw",
+            authDomain: "memorias-f188e.firebaseapp.com",
+            databaseURL: "https://memorias-f188e-default-rtdb.firebaseio.com",
+            projectId: "memorias-f188e",
+            storageBucket: "memorias-f188e.firebasestorage.app",
+            messagingSenderId: "1093336359266",
+            appId: "1:1093336359266:web:53a477b9634167995e0c3b"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getDatabase(app);
+
+        async function processar() {
+            const urlParams = new URLSearchParams(window.location.search);
+            // Captura o ID que o PagSeguro envia
+            const tid = urlParams.get('transaction_id') || urlParams.get('id_res') || urlParams.get('code');
+            const usuarioLogado = localStorage.getItem('usuario_que_pagou');
+
+            if (!tid) {
+                document.getElementById('msg').innerText = "Erro: Código de transação não encontrado.";
+                return;
+            }
+
+            if (!usuarioLogado) {
+                document.getElementById('msg').innerText = "Erro: Login não identificado. Faça login no blog novamente.";
+                return;
+            }
+
+            try {
+                // 1. Vincula o ID da transação ao usuário no Firebase
+                const paymentRef = ref(db, 'pagamentos_confirmados/' + tid);
+                
+                // Registra o dono antes mesmo do Make processar (Pré-ativação segura)
+                await update(paymentRef, {
+                    usuario_dono: usuarioLogado,
+                    status_ponte: "aguardando_make"
+                });
+
+                document.getElementById('msg').innerText = "Tudo certo! Redirecionando...";
+                
+                // 2. Envia de volta para o Blogspot com o ID na URL para o script de lá agir
+                setTimeout(() => {
+                    window.location.href = `https://memoryloveapp.blogspot.com/index.html?transaction_id=${tid}`;
+                }, 1500);
+
+            } catch (error) {
+                console.error(error);
+                document.getElementById('msg').innerText = "Erro ao conectar com o banco de dados.";
+            }
+        }
+
+        processar();
+    </script>
+</body>
+</html>
